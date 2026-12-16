@@ -57,9 +57,9 @@ require 'plugins.tools.autopairs'
 
 -- -- -- -- -- -- -- -- -- -- -- --
 -- ai assistant
-require 'plugins.ai.codecompanion'
-
-require 'plugins.ai.minuet-ai'
+-- require 'plugins.ai.codecompanion'
+--
+-- require 'plugins.ai.minuet-ai'
 
 -- -- -- -- -- -- -- -- -- -- -- --
 -- language plugins and custom
