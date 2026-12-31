@@ -6,10 +6,10 @@ require 'theme.colorscheme'
 require 'theme.statusline'
 require 'theme.tabline'
 require 'theme.winbar'
-require 'theme.smearcursor'
 require 'theme.starter.astra'
 -- require 'theme.starter.classic'
 require 'theme.neoscroll'
+require 'theme.smearcursor'
 
 -- [[ Language tools ]]
 require 'plugins.language.lspconfig'

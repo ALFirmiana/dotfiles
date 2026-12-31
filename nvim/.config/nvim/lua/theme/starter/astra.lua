@@ -252,7 +252,7 @@ local function highlights()
   gradient('StarterTree', #tree, fg('String', 0xa6da95), mint, blue)
   gradient('StarterDusk', #lake, accent, keyword, blue)
 
-  api.nvim_set_hl(0, 'MiniStarterSection', { fg = dim, bold = true })
+  api.nvim_set_hl(0, 'MiniStarterSection', { fg = mint, bold = true })
   api.nvim_set_hl(0, 'MiniStarterItemBullet', { fg = blue })
   api.nvim_set_hl(0, 'MiniStarterItemPrefix', { fg = accent })
   api.nvim_set_hl(0, 'MiniStarterCurrent', { bold = true })
@@ -278,6 +278,24 @@ local function recent_files()
   end
   if #items == 0 then return { { name = 'Find a file', section = 'Start', action = function() require('telescope.builtin').find_files() end } } end
   return items
+end
+
+-- Store the item index because the rows change when the window is resized.
+local function selected_item()
+  local line = vim.fn.line '.'
+  for i, item in ipairs(starter.content_coords(nil, 'item')) do
+    if item.line == line then return i end
+  end
+end
+
+-- Refresh keeps the query but selects the first match again.
+local function restore_selection(index)
+  local item = starter.content_coords(nil, 'item')[index]
+  if not item then return end
+  for _ = 1, recent_limit do
+    if vim.fn.line '.' == item.line then break end
+    starter.update_current_item 'next'
+  end
 end
 
 local function label(text, hl) return { type = 'footer', string = text, hl = hl or 'MiniStarterFooter' } end
@@ -321,16 +339,11 @@ local function random_scene()
 end
 
 local function cycle_art(step)
-  local selected = vim.fn.line '.'
+  local selected = selected_item()
   local current = vim.b.starter_scene
   vim.b.starter_scene = (current - 1 + step) % #scenes + 1
   starter.refresh()
-
-  -- Refresh keeps the query but selects the first match again.
-  for _ = 1, recent_limit do
-    if vim.fn.line '.' == selected then break end
-    starter.update_current_item 'next'
-  end
+  restore_selection(selected)
 end
 
 local function bind_art_key(buf, visible)
@@ -345,8 +358,36 @@ local function bind_art_key(buf, visible)
 end
 
 -- [[ Layout ]]
+local function key(text) return label(text, 'DiagnosticHint') end
+
+local function tabs(room, tree)
+  local full = room >= 38
+  local row = {
+    label(full and 'Recent files' or 'Recent', not tree and 'MiniStarterSection'),
+    label(full and '   ·   ' or ' · '),
+    label(full and 'File tree' or 'Tree', tree and 'MiniStarterSection'),
+  }
+  if room >= 23 then
+    pad(row, room - 8)
+    table.insert(row, key '\\')
+    table.insert(row, label ' Switch')
+  end
+  return row
+end
+
+local function shortcuts(wide, tree)
+  local row = { key '␣ sf', label ' Find  ', key '␣ sg', label ' Grep  ', key '␣ pu', label ' Update' }
+  if wide then
+    table.insert(row, label '  ')
+    table.insert(row, key(tree and '↵' or 'Tab'))
+    table.insert(row, label(tree and ' Open' or ' Art'))
+  end
+  return row
+end
+
 local function render(content, width, height, buf)
   local wide = width >= 76 and height >= 19
+  local browsing = vim.bo.filetype == 'neo-tree' and vim.b.neo_tree_position == 'float'
   bind_art_key(buf, wide)
   local span = math.min(math.max(1, width - 4), wide and 94 or 48)
   local offset = wide and 42 + math.min(8, math.floor((width - 68) / 3)) or 0
@@ -355,7 +396,6 @@ local function render(content, width, height, buf)
   local cwd = shorten(vim.fn.fnamemodify(vim.fn.getcwd(), ':~'), (wide and 42 or room) - display(name .. divider))
   local title = { label(name, 'Number'), label(cwd and divider .. cwd or '') }
   local lines = {}
-  local function key(text) return label(text, 'DiagnosticHint') end
 
   if wide then
     lines = { title, {} }
@@ -365,18 +405,14 @@ local function render(content, width, height, buf)
       lines[i + 2] = paint(row, scene.palette .. i)
     end
     table.insert(lines, {})
-    table.insert(lines, { key '\\', label ' Tree    ', key '␣ sf', label ' Find   ', key '␣ sg', label ' Grep    ', key 'Tab', label ' Art' })
+    table.insert(lines, shortcuts(wide, browsing))
   elseif height >= #content + 2 then
     lines = { title, {} }
   end
 
   -- File names stay in their own units so paths never affect the query.
-  local list = { content[1] }
+  local list = { tabs(room, browsing) }
   local details = height >= 2 * #content + (wide and 0 or 2)
-  if room >= 22 then
-    pad(list[1], room - 4)
-    table.insert(list[1], key '␣ s.')
-  end
   if details then table.insert(list, {}) end
   for i = 2, #content do
     local row = content[i]
@@ -399,10 +435,37 @@ local function render(content, width, height, buf)
     vim.list_extend(lines, list)
     if width >= 35 and height >= #lines + 2 then
       table.insert(lines, {})
-      table.insert(lines, { key '\\', label ' Tree    ', key '␣ sf', label ' Find    ', key '␣ sg', label ' Grep' })
+      table.insert(lines, shortcuts(wide, browsing))
     end
   end
   return lines
+end
+
+-- [[ File tree ]]
+-- Anchor the tree at the first bullet after centering the starter.
+local function tree_popup(content, width, height, wide)
+  local first = starter.content_coords(content, 'item_bullet')[1]
+  local row, col = first.line - 1, 0
+  for i = 1, first.unit - 1 do
+    col = col + display(content[first.line][i].string)
+  end
+  return {
+    position = { row = row, col = col },
+    size = { width = math.min(wide and 44 or 48, width - col), height = math.min(17, height - row) },
+  }
+end
+
+local function browse()
+  local buf = api.nvim_get_current_buf()
+  local selected = selected_item()
+  vim.cmd 'Neotree float'
+  starter.refresh(buf)
+  api.nvim_create_autocmd('BufEnter', {
+    group = group,
+    buffer = buf,
+    once = true,
+    callback = function() restore_selection(selected) end,
+  })
 end
 
 -- [[ Refresh ]]
@@ -427,10 +490,15 @@ local function layout(content, buf)
   -- Keep the tabline row when focus moves to a floating picker.
   vim.o.showtabline = 2
   vim.b[buf].miniindentscope_disable = true
-  local dimensions = size(vim.fn.bufwinid(buf))
+  -- A new split can leave the previous, wider layout scrolled sideways.
+  local win = vim.fn.bufwinid(buf)
+  api.nvim_win_call(win, function() vim.fn.winrestview { leftcol = 0 } end)
+  local dimensions = size(win)
   vim.b[buf].starter_size = dimensions
   clear_highlights(buf)
-  return align(render(content, dimensions[1], dimensions[2], buf), buf)
+  local lines = align(render(content, dimensions[1], dimensions[2], buf), buf)
+  vim.b[buf].neo_tree_popup = tree_popup(lines, dimensions[1], dimensions[2], vim.b[buf].starter_has_art)
+  return lines
 end
 
 starter.setup {
@@ -445,15 +513,15 @@ highlights()
 api.nvim_create_autocmd('User', {
   group = group,
   pattern = 'MiniStarterOpened',
-  callback = function() vim.keymap.set('n', '\\', '<Cmd>Neotree float<CR>', { buffer = true, silent = true, desc = 'Browse files' }) end,
+  callback = function() vim.keymap.set('n', '\\', browse, { buffer = true, silent = true, desc = 'Browse files' }) end,
 })
 api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
 
--- Opening Neo-tree can resize the window without resizing the terminal.
-api.nvim_create_autocmd('WinResized', {
+-- Keep the layout current even when a floating tree has focus.
+api.nvim_create_autocmd({ 'WinResized', 'VimResized' }, {
   group = group,
   callback = function()
-    for _, win in ipairs(vim.v.event.windows) do
+    for _, win in ipairs(vim.v.event.windows or api.nvim_tabpage_list_wins(0)) do
       local buf = api.nvim_win_get_buf(win)
       if vim.bo[buf].filetype == 'ministarter' and not vim.deep_equal(vim.b[buf].starter_size, size(win)) then starter.refresh(buf) end
     end

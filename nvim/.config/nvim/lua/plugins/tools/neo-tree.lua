@@ -13,23 +13,22 @@ local function name(config, node, state)
   return item
 end
 
-local function compact() return vim.o.columns < 76 or vim.o.lines < 22 end
-local function tree_column() return math.max(46, math.floor(vim.o.columns / 2) + 1) end
+-- On resize the tree has focus, but the layout belongs to its parent window.
+local function popup()
+  local parent = vim.api.nvim_win_get_config(0).win
+  local buf = vim.api.nvim_win_get_buf(parent or 0)
+  return vim.b[buf].neo_tree_popup or require('neo-tree.defaults').window.popup
+end
 
 require('neo-tree').setup {
   popup_border_style = 'rounded',
   window = {
     width = 28,
+    relative = function() return vim.b.neo_tree_popup and 'win' or 'editor' end,
     popup = {
       border = 'none',
-      position = function()
-        if compact() then return '50%' end
-        return { row = math.floor((vim.o.lines - 20) / 2), col = tree_column() }
-      end,
-      size = function()
-        if compact() then return { width = math.min(50, vim.o.columns), height = math.min(22, vim.o.lines - 3) } end
-        return { width = math.min(46, vim.o.columns - tree_column() - 2), height = 19 }
-      end,
+      position = function() return popup().position end,
+      size = function() return popup().size end,
     },
   },
   event_handlers = {

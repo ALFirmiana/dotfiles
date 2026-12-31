@@ -1,17 +1,6 @@
 local function gh(repo) return 'https://github.com/' .. repo end
 
-vim.pack.add {
-  gh 'folke/tokyonight.nvim',
-  { src = gh 'catppuccin/nvim', name = 'catppuccin' },
-}
-
----@diagnostic disable-next-line: missing-fields
-require('tokyonight').setup {
-  transparent = true,
-  styles = {
-    comments = { italic = false },
-  },
-}
+vim.pack.add { { src = gh 'catppuccin/nvim', name = 'catppuccin' } }
 
 require('catppuccin').setup {
   flavour = 'macchiato',
