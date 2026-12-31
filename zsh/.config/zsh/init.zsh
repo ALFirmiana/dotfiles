@@ -1,3 +1,8 @@
+# [[ Path ]]
+
+typeset -U path
+path=(${VIRTUAL_ENV:+"$VIRTUAL_ENV/bin"} ~/.local/bin $path)
+
 # [[ History ]]
 
 HISTFILE=~/.zsh_history
