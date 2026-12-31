@@ -1,68 +1,48 @@
--- -- -- -- -- -- -- -- -- -- -- --
--- theme and style
-require 'theme.colorscheme'
-
-require 'theme.smoothcursor'
-
-require 'theme.smearcursor'
-
-require 'theme.starter'
-
-require 'theme.neoscroll'
--- -- -- -- -- -- -- -- -- -- -- --
--- mini.nvim
--- contain several styles and tools
--- ai surround statusline tabline indentscope
+-- [[ Mini ]]
 require 'plugins.mini'
 
--- -- -- -- -- -- -- -- -- -- -- --
--- language tools
--- lsp format cmp treesitter dbg lint
+-- [[ Theme ]]
+require 'theme.colorscheme'
+require 'theme.statusline'
+require 'theme.tabline'
+require 'theme.winbar'
+require 'theme.smoothcursor'
+require 'theme.smearcursor'
+require 'theme.starter.astra'
+-- require 'theme.starter.classic'
+require 'theme.neoscroll'
+
+-- [[ Language tools ]]
 require 'plugins.language.lspconfig'
-
 require 'plugins.language.conform'
-
 require 'plugins.language.blink-cmp'
-
 require 'plugins.language.treesitter'
-
 require 'plugins.language.debug'
-
--- Mason is skipped automatically on NixOS; see the guard inside mason.lua
+-- Mason needs the server list and nvim-dap.
 require 'plugins.language.mason'
-
 require 'plugins.language.lint'
 
--- -- -- -- -- -- -- -- -- -- -- --
--- texts style
+-- [[ Text and gutter ]]
+require 'plugins.style.indentscope'
 require 'plugins.style.gitsigns'
-
 require 'plugins.style.todo-comments'
-
 require 'plugins.style.render-markdown'
 
--- -- -- -- -- -- -- -- -- -- -- --
--- useful tools
+-- [[ Editor tools ]]
 require 'plugins.tools.im'
-
 require 'plugins.tools.neo-tree'
-
 require 'plugins.tools.which-key'
-
 require 'plugins.tools.telescope'
-
 require 'plugins.tools.lastplace'
-
 require 'plugins.tools.autopairs'
+-- require 'plugins.tools.guess-indent'
 
--- -- -- -- -- -- -- -- -- -- -- --
--- ai assistant
+-- [[ AI ]]
 -- require 'plugins.ai.codecompanion'
---
 -- require 'plugins.ai.minuet-ai'
 
--- -- -- -- -- -- -- -- -- -- -- --
--- language plugins and custom
+-- [[ Custom plugins ]]
+-- Register personal and language-specific additions here.
 require 'plugins.custom.csvview'
 
 -- vim: ts=2 sts=2 sw=2 et

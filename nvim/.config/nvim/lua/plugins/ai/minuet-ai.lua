@@ -1,7 +1,6 @@
 local function gh(repo) return 'https://github.com/' .. repo end
 
--- [[ AI completion: DeepSeek FIM via minuet-ai.nvim ]]
-
+-- [[ DeepSeek completion ]]
 vim.pack.add { gh 'milanglacier/minuet-ai.nvim' }
 
 local function deepseek_key()

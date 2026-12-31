@@ -1,8 +1,4 @@
--- Mason-based installation of LSP servers, tools and DAP adapters.
---
--- On NixOS every tool is installed through Nix, so this file does nothing at
--- all there. It must be loaded after `plugins.language.lspconfig` (for the
--- server list) and `plugins.language.debug` (so nvim-dap is already loaded).
+-- NixOS supplies the language tools directly.
 if vim.uv.fs_stat '/etc/NIXOS' ~= nil then return end
 
 local function gh(repo) return 'https://github.com/' .. repo end
@@ -18,35 +14,24 @@ vim.pack.add {
 
 require('mason').setup {}
 
--- Translates between nvim-lspconfig server names and mason.nvim package names
--- (e.g. lua_ls <-> lua-language-server).
+-- Map server names to Mason packages. lspconfig.lua enables the servers.
 require('mason-lspconfig').setup {
-  automatic_enable = false, -- Change this to true if you want to automatically enable servers installed via :Mason
+  automatic_enable = false,
 }
 
--- Ensure the servers and tools above are installed.
---
--- To check the current status of installed tools and/or manually install
--- other tools, you can run
---    :Mason
---
--- You can press `g?` for help in this menu.
+-- Rustup provides rust-analyzer and Nix provides nil.
 local NOT_MASON = { 'rust_analyzer', 'nil_ls' }
 local ensure_installed = vim.tbl_filter(function(name) return not vim.tbl_contains(NOT_MASON, name) end, vim.tbl_keys(servers))
 vim.list_extend(ensure_installed, {
-  -- You can add other tools here that you want Mason to install
+  -- Extra tools outside the LSP server list.
 })
 
 require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
--- Makes a best effort to setup the various debuggers with reasonable debug
--- configurations. nvim-dap is already loaded by `plugins/language/debug.lua`.
 require('mason-nvim-dap').setup {
   automatic_installation = true,
   handlers = {},
-  ensure_installed = {
-    -- Add debuggers here, e.g. 'delve' or 'python'
-  },
+  ensure_installed = {},
 }
 
 -- vim: ts=2 sts=2 sw=2 et

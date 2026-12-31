@@ -1,26 +1,37 @@
 local function gh(repo) return 'https://github.com/' .. repo end
 
--- Neo-tree is a Neovim plugin to browse the file system
--- https://github.com/nvim-neo-tree/neo-tree.nvim
-
 vim.pack.add {
   { src = gh 'nvim-neo-tree/neo-tree.nvim', version = vim.version.range '*' },
   gh 'nvim-lua/plenary.nvim',
   gh 'MunifTanjim/nui.nvim',
 }
 
-require('neo-tree').setup {}
+-- Keep the root short without changing the path used by tree commands.
+local function name(config, node, state)
+  local item = require('neo-tree.sources.common.components').name(config, node, state)
+  if node:get_depth() == 1 and node.type == 'directory' and node.path ~= '/' then item.text = vim.fs.basename(node.path) end
+  return item
+end
 
--- Open / focus / close the tree, depending on where the cursor is:
---   * cursor inside the tree          -> close it
---   * real file below the current cwd -> open/focus and reveal that file
---   * anything else (start page, help, terminal, a file outside cwd)
---                                     -> open/focus at the cwd, which keeps
---                                        the root stable and avoids the
---                                        "File not in cwd" prompt
--- `:Neotree focus` covers opening and focusing; the `filetype` check is what
--- makes the mapping close only when the cursor is really inside the tree
--- (`toggle` would close it from any window).
+require('neo-tree').setup {
+  popup_border_style = 'rounded',
+  window = { width = 28 }, -- Press e to fit long names.
+  event_handlers = {
+    { event = 'neo_tree_buffer_enter', handler = function() vim.b.miniindentscope_disable = true end },
+  },
+  default_component_configs = {
+    name = { use_git_status_colors = false },
+    icon = { folder_closed = '󰉋', folder_open = '󰝰' },
+    git_status = { symbols = { untracked = '?', unstaged = '', modified = '●' } },
+  },
+  filesystem = {
+    group_empty_dirs = true,
+    filtered_items = { show_hidden_count = false },
+    components = { name = name },
+  },
+}
+
+-- Reveal only files under the working directory to keep the tree root stable.
 local function is_file_in_cwd(path)
   if path == '' then return false end
   local cwd = vim.fs.normalize(vim.fn.getcwd()) .. '/'
@@ -29,8 +40,7 @@ end
 
 vim.keymap.set('n', '\\', function()
   if vim.bo.filetype == 'neo-tree' then
-    -- `neo_tree_source` is set by neo-tree on its own buffers, so this closes
-    -- the source you are actually looking at (filesystem, buffers, ...).
+    -- Close only the focused tree, even when several sources are open.
     require('neo-tree.command').execute { action = 'close', source = vim.b.neo_tree_source }
     return
   end

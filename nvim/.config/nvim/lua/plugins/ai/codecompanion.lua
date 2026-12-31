@@ -1,16 +1,5 @@
 local function gh(repo) return 'https://github.com/' .. repo end
 
--- [[ AI: CodeCompanion driving dsh over ACP ]]
---
--- dsh (DeepSeek Harness) exposes an Agent Client Protocol v1 server on stdio:
---
---   dsh --profile acp        -- the `acp` profile (bootstraps on first use)
---   dsh-acp-server           -- the same server from the standalone npm bin
---
--- CodeCompanion spawns it once per chat with cwd = Neovim's cwd, so `:cd` into
--- the project before opening a chat. The agent reads/writes files itself: its
--- tools run in-process with dsh's own sandbox, approvals come back to Neovim as
--- permission dialogs, and nothing round-trips through `fs/read_text_file`.
 vim.pack.add {
   gh 'olimorris/codecompanion.nvim',
   gh 'nvim-lua/plenary.nvim',
@@ -18,6 +7,7 @@ vim.pack.add {
   gh 'MeanderingProgrammer/render-markdown.nvim',
 }
 
+-- Set the working directory with :cd before starting a dsh chat.
 require('codecompanion').setup {
   adapters = {
     acp = {
@@ -26,7 +16,6 @@ require('codecompanion').setup {
         formatted_name = 'DeepSeek Harness',
         type = 'acp',
         roles = { llm = 'assistant', user = 'user' },
-        -- dsh advertises `promptCapabilities.image`, so pasted screenshots work
         opts = { vision = true },
 
         commands = {
@@ -34,22 +23,18 @@ require('codecompanion').setup {
         },
 
         defaults = {
-          -- dsh ignores MCP servers it is not asked to start; the field has to
-          -- be an array for the `session/new` handshake
+          -- ACP requires an array even when no MCP servers are configured.
           mcpServers = {},
-          -- The first `session/new` boots the whole harness, so leave headroom
+          -- Allow time for dsh to start on the first session.
           timeout = 60000,
           session_config_options = {
-            -- ACP model values are opaque `[provider, model]` JSON pairs; the
-            -- model's display name (e.g. 'DeepSeek-V4.1-Flash') also works. A
-            -- bare id like 'deepseek-flash' is silently ignored.
+            -- Use a JSON provider/model pair. dsh silently ignores bare model IDs.
             model = '["deepseek-official","deepseek-flash"]',
             thought_level = 'high',
           },
         },
 
-        -- Sent verbatim as the `initialize` params; `protocolVersion` is
-        -- mandatory or the server rejects the handshake with -32602
+        -- ACP initialization requires the protocol version.
         parameters = {
           protocolVersion = 1,
           clientInfo = {
@@ -71,7 +56,6 @@ require('codecompanion').setup {
     chat = {
       adapter = 'dsh',
       roles = {
-        -- icons carried over from the old config: oct-copilot / oct-comment_discussion
         llm = function(adapter) return '  (' .. adapter.formatted_name .. ')' end,
         user = '  (Me)',
       },

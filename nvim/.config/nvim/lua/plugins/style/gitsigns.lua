@@ -1,9 +1,5 @@
 local function gh(repo) return 'https://github.com/' .. repo end
 
--- Here is a more advanced configuration example that passes options to `gitsigns.nvim`
---
--- See `:help gitsigns` to understand what each configuration key does.
--- Adds git related signs to the gutter, as well as utilities for managing changes
 vim.pack.add { gh 'lewis6991/gitsigns.nvim' }
 local gitsigns = require 'gitsigns'
 gitsigns.setup {
@@ -14,9 +10,8 @@ gitsigns.setup {
     topdelete = { text = '‾' }, ---@diagnostic disable-line: missing-fields
     changedelete = { text = '~' }, ---@diagnostic disable-line: missing-fields
   },
-  -- gitsigns.nvim's recommended keymaps:
   on_attach = function(bufnr)
-    -- Navigation
+    -- Preserve native diff navigation in diff windows.
     vim.keymap.set('n', ']c', function()
       if vim.wo.diff then
         vim.cmd.normal { ']c', bang = true }
