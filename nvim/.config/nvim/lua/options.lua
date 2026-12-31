@@ -24,6 +24,7 @@ vim.api.nvim_create_autocmd('FileType', {
 -- [[ Interface ]]
 vim.o.mouse = 'a'
 vim.o.laststatus = 3
+vim.o.winborder = 'rounded'
 -- The statusline already shows the current mode.
 vim.o.showmode = false
 

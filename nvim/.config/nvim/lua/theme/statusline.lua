@@ -62,9 +62,15 @@ end
 
 local function active()
   local ft = vim.bo.filetype
-  -- The starter and its floating file tree share a footer.
-  local starter_tree = ft == 'neo-tree' and vim.b.neo_tree_position == 'float' and vim.fn.getwinvar(vim.fn.winnr '#', '&filetype') == 'ministarter'
-  if ft == 'ministarter' or starter_tree then return '%#StatusLine#%=nvim ' .. tostring(vim.version()) .. '  ' end
+  -- Compact layouts keep the picker hints here when the artwork is hidden.
+  local origin = vim.b.starter_origin
+  local parent = ft == 'neo-tree' and vim.api.nvim_win_get_config(0).win
+  local starter_tree = parent and vim.bo[vim.api.nvim_win_get_buf(parent)].filetype == 'ministarter'
+  if ft == 'ministarter' or starter_tree or origin then
+    local compact = origin and not vim.b[origin].starter_has_art
+    local actions = compact and '  ' .. hint('↵', 'Apply') .. hint('C-c', 'Cancel') or ''
+    return actions .. '%#StatusLine#%=nvim ' .. tostring(vim.version()) .. '  '
+  end
   if ft == 'neo-tree' then return tree() end
   if ft == 'TelescopePrompt' then return telescope() end
   return editor()

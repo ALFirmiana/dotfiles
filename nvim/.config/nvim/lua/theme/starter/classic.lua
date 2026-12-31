@@ -138,10 +138,10 @@ local function banner(span)
 end
 
 local function shortcuts(span)
-  if span < 50 then return { key '\\', label ' Tree    ', key '␣ sf', label ' Find    ', key '␣ sg', label ' Grep' } end
-  local gap = string.rep(' ', math.floor((span - 34) / 3))
-  local middle = string.rep(' ', span - 34 - 2 * #gap)
-  return { key '\\', label(' Tree' .. gap), key '␣ sf', label(' Files' .. middle), key '␣ sg', label(' Grep' .. gap), key '␣ s.', label ' More' }
+  if span < 50 then return { key '\\', label ' Tree    ', key '␣ st', label ' Theme    ', key '␣ pu', label ' Update' } end
+  local gap = string.rep(' ', math.floor((span - 36) / 3))
+  local middle = string.rep(' ', span - 36 - 2 * #gap)
+  return { key '\\', label(' Tree' .. gap), key '␣ st', label(' Theme' .. middle), key '␣ pu', label(' Update' .. gap), key '␣ s.', label ' More' }
 end
 
 local function render(content, width, height)

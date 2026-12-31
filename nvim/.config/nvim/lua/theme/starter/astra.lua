@@ -338,18 +338,18 @@ local function random_scene()
   return n % #scenes + 1
 end
 
-local function cycle_art(step)
-  local selected = selected_item()
-  local current = vim.b.starter_scene
-  vim.b.starter_scene = (current - 1 + step) % #scenes + 1
-  starter.refresh()
-  restore_selection(selected)
+local function cycle_art(buf, step)
+  if not vim.b[buf].starter_has_art then return end
+  local selected = api.nvim_get_current_buf() == buf and selected_item()
+  vim.b[buf].starter_scene = (vim.b[buf].starter_scene - 1 + step) % #scenes + 1
+  starter.refresh(buf)
+  if selected then restore_selection(selected) end
 end
 
 local function bind_art_key(buf, visible)
   if visible and not vim.b[buf].starter_has_art then
-    vim.keymap.set('n', '<Tab>', function() cycle_art(1) end, { buffer = buf, desc = 'Next starter scene' })
-    vim.keymap.set('n', '<S-Tab>', function() cycle_art(-1) end, { buffer = buf, desc = 'Previous starter scene' })
+    vim.keymap.set('n', '<Tab>', function() cycle_art(buf, 1) end, { buffer = buf, desc = 'Next starter scene' })
+    vim.keymap.set('n', '<S-Tab>', function() cycle_art(buf, -1) end, { buffer = buf, desc = 'Previous starter scene' })
   elseif not visible and vim.b[buf].starter_has_art then
     vim.keymap.del('n', '<Tab>', { buffer = buf })
     vim.keymap.del('n', '<S-Tab>', { buffer = buf })
@@ -375,19 +375,23 @@ local function tabs(room, tree)
   return row
 end
 
-local function shortcuts(wide, tree)
-  local row = { key '␣ sf', label ' Find  ', key '␣ sg', label ' Grep  ', key '␣ pu', label ' Update' }
-  if wide then
-    table.insert(row, label '  ')
-    table.insert(row, key(tree and '↵' or 'Tab'))
-    table.insert(row, label(tree and ' Open' or ' Art'))
+local function shortcuts(wide, tree, picking)
+  if picking then
+    if not wide then return {} end
+    local dot = label('    ·    ', 'NonText')
+    return { key '↵', label ' Apply', dot, key 'C-c', label ' Cancel', dot, key 'Tab', label ' Art' }
   end
+
+  local dot = label(wide and '   ·   ' or '  ·  ', 'NonText')
+  local row = { key '␣ st', label ' Theme', dot, key '␣ pu', label ' Update' }
+  if wide then vim.list_extend(row, { dot, key(tree and '↵' or 'Tab'), label(tree and '  Open' or ' Art') }) end
   return row
 end
 
-local function render(content, width, height, buf)
+local function render(content, width, height, buf, picking)
   local wide = width >= 76 and height >= 19
-  local browsing = vim.bo.filetype == 'neo-tree' and vim.b.neo_tree_position == 'float'
+  local tree_win = vim.b[buf].starter_tree
+  local browsing = tree_win and api.nvim_win_is_valid(tree_win)
   bind_art_key(buf, wide)
   local span = math.min(math.max(1, width - 4), wide and 94 or 48)
   local offset = wide and 42 + math.min(8, math.floor((width - 68) / 3)) or 0
@@ -405,7 +409,7 @@ local function render(content, width, height, buf)
       lines[i + 2] = paint(row, scene.palette .. i)
     end
     table.insert(lines, {})
-    table.insert(lines, shortcuts(wide, browsing))
+    table.insert(lines, shortcuts(wide, browsing, picking))
   elseif height >= #content + 2 then
     lines = { title, {} }
   end
@@ -435,21 +439,41 @@ local function render(content, width, height, buf)
     vim.list_extend(lines, list)
     if width >= 35 and height >= #lines + 2 then
       table.insert(lines, {})
-      table.insert(lines, shortcuts(wide, browsing))
+      table.insert(lines, shortcuts(wide, browsing, picking))
     end
   end
-  return lines
+  return lines, details
 end
 
--- [[ File tree ]]
--- Anchor the tree at the first bullet after centering the starter.
-local function tree_popup(content, width, height, wide)
+-- Keep focus and the search query in Telescope while cycling the artwork.
+local function attach_theme(buf, prompt, map)
+  vim.b[prompt].starter_origin = buf
+  map({ 'i', 'n' }, '<Tab>', function() cycle_art(buf, 1) end)
+  map({ 'i', 'n' }, '<S-Tab>', function() cycle_art(buf, -1) end)
+  starter.refresh(buf)
+
+  -- Returning to the floating tree skips mini.starter's BufEnter refresh.
+  local tree = vim.b[buf].starter_tree
+  if tree and api.nvim_win_is_valid(tree) then
+    api.nvim_create_autocmd('BufEnter', {
+      group = group,
+      buffer = api.nvim_win_get_buf(tree),
+      once = true,
+      callback = function() starter.refresh(buf) end,
+    })
+  end
+end
+
+-- The file tree and theme picker share the list below the tabs.
+local function panel(content, width, height, wide, details)
   local first = starter.content_coords(content, 'item_bullet')[1]
   local row, col = first.line - 1, 0
   for i = 1, first.unit - 1 do
     col = col + display(content[first.line][i].string)
   end
   return {
+    attach_theme = attach_theme,
+    title_row = row - (details and 2 or 1),
     position = { row = row, col = col },
     size = { width = math.min(wide and 44 or 48, width - col), height = math.min(17, height - row) },
   }
@@ -457,15 +481,9 @@ end
 
 local function browse()
   local buf = api.nvim_get_current_buf()
-  local selected = selected_item()
   vim.cmd 'Neotree float'
+  vim.b[buf].starter_tree = api.nvim_get_current_win()
   starter.refresh(buf)
-  api.nvim_create_autocmd('BufEnter', {
-    group = group,
-    buffer = buf,
-    once = true,
-    callback = function() restore_selection(selected) end,
-  })
 end
 
 -- [[ Refresh ]]
@@ -490,15 +508,20 @@ local function layout(content, buf)
   -- Keep the tabline row when focus moves to a floating picker.
   vim.o.showtabline = 2
   vim.b[buf].miniindentscope_disable = true
-  -- A new split can leave the previous, wider layout scrolled sideways.
   local win = vim.fn.bufwinid(buf)
-  api.nvim_win_call(win, function() vim.fn.winrestview { leftcol = 0 } end)
+  local picking = vim.b.starter_origin == buf
   local dimensions = size(win)
   vim.b[buf].starter_size = dimensions
   clear_highlights(buf)
-  local lines = align(render(content, dimensions[1], dimensions[2], buf), buf)
-  vim.b[buf].neo_tree_popup = tree_popup(lines, dimensions[1], dimensions[2], vim.b[buf].starter_has_art)
-  return lines
+
+  -- strdisplaywidth depends on the current window's width and wrapping.
+  return api.nvim_win_call(win, function()
+    vim.fn.winrestview { leftcol = 0 }
+    local lines, details = render(content, dimensions[1], dimensions[2], buf, picking)
+    lines = align(lines, buf)
+    vim.b[buf].starter_panel = panel(lines, dimensions[1], dimensions[2], vim.b[buf].starter_has_art, details)
+    return lines
+  end)
 end
 
 starter.setup {
@@ -513,11 +536,17 @@ highlights()
 api.nvim_create_autocmd('User', {
   group = group,
   pattern = 'MiniStarterOpened',
-  callback = function() vim.keymap.set('n', '\\', browse, { buffer = true, silent = true, desc = 'Browse files' }) end,
+  callback = function(event)
+    vim.keymap.set('n', '\\', browse, { buffer = event.buf, silent = true, desc = 'Browse files' })
+    -- mini.starter refreshes on return from the tree or a picker.
+    local selected
+    api.nvim_create_autocmd('BufLeave', { group = group, buffer = event.buf, callback = function() selected = selected_item() end })
+    api.nvim_create_autocmd('BufEnter', { group = group, buffer = event.buf, callback = function() restore_selection(selected) end })
+  end,
 })
 api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
 
--- Keep the layout current even when a floating tree has focus.
+-- Keep the layout current even when a floating window has focus.
 api.nvim_create_autocmd({ 'WinResized', 'VimResized' }, {
   group = group,
   callback = function()

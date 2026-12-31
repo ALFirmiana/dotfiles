@@ -13,18 +13,24 @@ local function name(config, node, state)
   return item
 end
 
--- On resize the tree has focus, but the layout belongs to its parent window.
+-- On resize a picker can have focus above the floating tree.
 local function popup()
-  local parent = vim.api.nvim_win_get_config(0).win
-  local buf = vim.api.nvim_win_get_buf(parent or 0)
-  return vim.b[buf].neo_tree_popup or require('neo-tree.defaults').window.popup
+  if vim.b.starter_panel then return vim.b.starter_panel end
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local parent = vim.api.nvim_win_get_config(win).win
+    if parent and vim.b[vim.api.nvim_win_get_buf(win)].neo_tree_position == 'float' then
+      local buf = vim.api.nvim_win_get_buf(parent)
+      return vim.b[buf].starter_panel or require('neo-tree.defaults').window.popup
+    end
+  end
+  return require('neo-tree.defaults').window.popup
 end
 
 require('neo-tree').setup {
   popup_border_style = 'rounded',
   window = {
     width = 28,
-    relative = function() return vim.b.neo_tree_popup and 'win' or 'editor' end,
+    relative = function() return vim.b.starter_panel and 'win' or 'editor' end,
     popup = {
       border = 'none',
       position = function() return popup().position end,
