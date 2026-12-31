@@ -13,9 +13,25 @@ local function name(config, node, state)
   return item
 end
 
+local function compact() return vim.o.columns < 76 or vim.o.lines < 22 end
+local function tree_column() return math.max(46, math.floor(vim.o.columns / 2) + 1) end
+
 require('neo-tree').setup {
   popup_border_style = 'rounded',
-  window = { width = 28 }, -- Press e to fit long names.
+  window = {
+    width = 28,
+    popup = {
+      border = 'none',
+      position = function()
+        if compact() then return '50%' end
+        return { row = math.floor((vim.o.lines - 20) / 2), col = tree_column() }
+      end,
+      size = function()
+        if compact() then return { width = math.min(50, vim.o.columns), height = math.min(22, vim.o.lines - 3) } end
+        return { width = math.min(46, vim.o.columns - tree_column() - 2), height = 19 }
+      end,
+    },
+  },
   event_handlers = {
     { event = 'neo_tree_buffer_enter', handler = function() vim.b.miniindentscope_disable = true end },
   },
@@ -48,9 +64,9 @@ vim.keymap.set('n', '\\', function()
   local path = vim.api.nvim_buf_get_name(0)
   local is_file = vim.bo.buftype == '' and path ~= '' and vim.fn.filereadable(path) == 1
   if is_file and is_file_in_cwd(path) then
-    vim.cmd 'Neotree reveal'
+    vim.cmd 'Neotree reveal left'
   else
-    vim.cmd 'Neotree focus'
+    vim.cmd 'Neotree focus left'
   end
 end, { desc = 'NeoTree open/focus/close', silent = true })
 

@@ -5,10 +5,6 @@
       "src": "https://github.com/L3MON4D3/LuaSnip",
       "version": "2.0.0 - 3.0.0"
     },
-    "SmoothCursor.nvim": {
-      "rev": "12518b284e1e3f7c6c703b346815968e1620bee2",
-      "src": "https://github.com/gen740/SmoothCursor.nvim"
-    },
     "blink.cmp": {
       "rev": "78336bc89ee5365633bcf754d93df01678b5c08f",
       "src": "https://github.com/saghen/blink.cmp",

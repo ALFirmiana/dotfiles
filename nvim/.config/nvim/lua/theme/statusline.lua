@@ -25,6 +25,7 @@ local function editor()
   local ft = vim.bo.filetype
 
   return status.combine_groups {
+    '%#StatusLineStar# ✦',
     { hl = hl, strings = { mode } },
     { hl = 'MiniStatuslineDevinfo', strings = { escape(git) } },
     { hl = 'StatusLine', strings = { git ~= '' and '·' or '' } },
@@ -44,10 +45,11 @@ local function tree()
   -- On reopen, the previous tree may no longer have a window.
   local node = state and state.tree and state.tree:get_node(vim.fn.line '.')
   local path = node and node.path and vim.fn.fnamemodify(node.path, ':~:.') or ''
+  if node and node.path == vim.fn.getcwd() then path = vim.fs.basename(node.path) end
   return '%#StatusLineAccent# 󰙅  Files  %#StatusLine#·  %#MiniStatuslineFilename#%<'
     .. escape(path)
     .. '%#StatusLine#%='
-    .. hint('e', 'Width')
+    .. (vim.b.neo_tree_position == 'float' and hint('↵', 'Open') or hint('e', 'Width'))
     .. '  '
     .. hint('\\', 'Close')
 end
@@ -60,8 +62,10 @@ end
 
 local function active()
   local ft = vim.bo.filetype
+  -- The starter and its floating file tree share a footer.
+  local starter_tree = ft == 'neo-tree' and vim.b.neo_tree_position == 'float' and vim.fn.getwinvar(vim.fn.winnr '#', '&filetype') == 'ministarter'
+  if ft == 'ministarter' or starter_tree then return '%#StatusLine#%=nvim ' .. tostring(vim.version()) .. '  ' end
   if ft == 'neo-tree' then return tree() end
-  if ft == 'ministarter' then return '%#StatusLineAccent# Welcome%#StatusLine#%=nvim ' .. tostring(vim.version()) .. '  ' end
   if ft == 'TelescopePrompt' then return telescope() end
   return editor()
 end

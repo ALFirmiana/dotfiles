@@ -367,6 +367,8 @@ local function size(win) return { api.nvim_win_get_width(win), api.nvim_win_get_
 local align = starter.gen_hook.aligning('center', 'center')
 
 local function layout(content, buf)
+  -- Keep the tabline row when focus moves to a floating picker.
+  vim.o.showtabline = 2
   vim.b[buf].miniindentscope_disable = true
   local dimensions = size(vim.fn.bufwinid(buf))
   vim.b[buf].starter_size = dimensions
@@ -375,6 +377,7 @@ local function layout(content, buf)
 end
 
 starter.setup {
+  silent = true,
   header = '',
   footer = '',
   items = { recent_files },
@@ -382,6 +385,11 @@ starter.setup {
 }
 
 highlights()
+api.nvim_create_autocmd('User', {
+  group = group,
+  pattern = 'MiniStarterOpened',
+  callback = function() vim.keymap.set('n', '\\', '<Cmd>Neotree float<CR>', { buffer = true, silent = true, desc = 'Browse files' }) end,
+})
 api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
 
 -- Opening Neo-tree can resize the window without resizing the terminal.
